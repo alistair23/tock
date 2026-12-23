@@ -61,6 +61,7 @@ pub mod kv_driver;
 pub mod kv_store_permissions;
 pub mod l3gd20;
 pub mod led_matrix;
+pub mod lightning;
 pub mod log;
 pub mod lpm013m126;
 pub mod lps22hb;
