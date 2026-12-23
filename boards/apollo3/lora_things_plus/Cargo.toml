@@ -51,3 +51,10 @@ chirp_i2c_moisture = []
 # This feature enables support for the DFRobot Rainfall Sensor.
 # https://wiki.dfrobot.com/SKU_SEN0575_Gravity_Rainfall_Sensor
 dfrobot_i2c_rainfall = []
+
+# This feature enables support for the AS3935 Franklin Lightning Sensor, such
+# as the SparkFun Lightning Detector (https://www.sparkfun.com/products/15441),
+# using SPI. Connect the sensor to the broken out SPI bus: SCK to D13, MOSI to
+# D11, MISO to D12, CS to D5 (GPIO 30) and INT to D7 (GPIO 24). See
+# `AS3935_CS_PIN` and `AS3935_IRQ_PIN` in `src/main.rs`.
+as3935_lightning = []

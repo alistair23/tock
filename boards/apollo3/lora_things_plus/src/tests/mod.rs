@@ -45,6 +45,9 @@ mod csrng;
 #[cfg(feature = "atecc508a")]
 mod sha;
 
+#[cfg(feature = "as3935_lightning")]
+mod lightning;
+
 mod environmental_sensors;
 mod multi_alarm;
 mod spi_controller;

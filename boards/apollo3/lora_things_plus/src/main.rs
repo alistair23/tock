@@ -107,8 +107,17 @@ static CCS811: SingleThreadValue<&'static capsules_extra::ccs811::Ccs811<'static
 #[cfg(feature = "atecc508a")]
 static ATECC508A: SingleThreadValue<&'static capsules_extra::atecc508a::Atecc508a<'static>> =
     SingleThreadValue::new();
+#[cfg(feature = "as3935_lightning")]
+static AS3935: SingleThreadValue<&'static As3935Type> = SingleThreadValue::new();
 
 kernel::stack_size! {0x1000}
+
+/// The GPIO connected to the AS3935 CS pin: header pin D5 (GPIO 30).
+#[cfg(feature = "as3935_lightning")]
+const AS3935_CS_PIN: usize = 30;
+/// The GPIO connected to the AS3935 INT pin: header pin D7 (GPIO 24).
+#[cfg(feature = "as3935_lightning")]
+const AS3935_IRQ_PIN: usize = 24;
 
 const LORA_SPI_DRIVER_NUM: usize = capsules_core::driver::NUM::LoRaPhySPI as usize;
 const LORA_GPIO_DRIVER_NUM: usize = capsules_core::driver::NUM::LoRaPhyGPIO as usize;
@@ -122,6 +131,16 @@ type DFRobotRainFallType = components::dfrobot_rainfall_sensor::DFRobotRainFallS
         apollo3::stimer::STimer<'static>,
     >,
     capsules_core::virtualizers::virtual_i2c::I2CDevice<'static, apollo3::iom::Iom<'static>>,
+>;
+type As3935Type = components::as3935::As3935ComponentType<
+    capsules_core::virtualizers::virtual_alarm::VirtualMuxAlarm<
+        'static,
+        apollo3::stimer::STimer<'static>,
+    >,
+    capsules_core::virtualizers::virtual_spi::VirtualSpiMasterDevice<
+        'static,
+        apollo3::iom::Iom<'static>,
+    >,
 >;
 type BME280Sensor = components::bme280::Bme280ComponentType<
     capsules_core::virtualizers::virtual_alarm::VirtualMuxAlarm<
@@ -185,6 +204,7 @@ struct LoRaThingsPlus {
     air_quality: &'static capsules_extra::air_quality::AirQualitySensor<'static>,
     moisture: Option<&'static components::moisture::MoistureComponentType<ChirpI2cMoistureType>>,
     rainfall: Option<&'static components::rainfall::RainFallComponentType<DFRobotRainFallType>>,
+    lightning: Option<&'static components::lightning::LightningComponentType<As3935Type>>,
     rng: Option<
         &'static capsules_core::rng::RngDriver<
             'static,
@@ -326,6 +346,39 @@ unsafe fn setup_dfrobot_i2c_rainfall(
     .finalize(components::rainfall_component_static!(DFRobotRainFallType))
 }
 
+#[cfg(feature = "as3935_lightning")]
+unsafe fn setup_as3935_lightning(
+    board_kernel: &'static kernel::Kernel,
+    peripherals: &'static Apollo3DefaultPeripherals,
+    mux_spi: &'static capsules_core::virtualizers::virtual_spi::MuxSpiMaster<
+        'static,
+        apollo3::iom::Iom<'static>,
+    >,
+    mux_alarm: &'static MuxAlarm<'static, apollo3::stimer::STimer<'static>>,
+) -> &'static components::lightning::LightningComponentType<As3935Type> {
+    let as3935 = components::as3935::As3935Component::new(
+        mux_spi,
+        &peripherals.gpio_port[AS3935_CS_PIN],
+        &peripherals.gpio_port[AS3935_IRQ_PIN],
+        mux_alarm,
+        capsules_extra::as3935::Environment::Outdoor,
+    )
+    .finalize(components::as3935_component_static!(
+        apollo3::stimer::STimer<'static>,
+        apollo3::iom::Iom<'static>,
+    ));
+    let _ =
+        AS3935.bind_to_thread::<<ChipHw as kernel::platform::chip::Chip>::ThreadIdProvider>(as3935);
+
+    components::lightning::LightningComponent::new(
+        board_kernel,
+        capsules_extra::lightning::DRIVER_NUM,
+        as3935,
+        create_capability!(capabilities::MemoryAllocationCapability),
+    )
+    .finalize(components::lightning_component_static!(As3935Type))
+}
+
 /// Mapping of integer syscalls to objects that implement syscalls.
 impl SyscallDriverLookup for LoRaThingsPlus {
     fn with_driver<F, R>(&self, driver_num: usize, f: F) -> R
@@ -362,6 +415,13 @@ impl SyscallDriverLookup for LoRaThingsPlus {
             capsules_extra::rainfall::DRIVER_NUM => {
                 if let Some(rainfall) = self.rainfall {
                     f(Some(rainfall))
+                } else {
+                    f(None)
+                }
+            }
+            capsules_extra::lightning::DRIVER_NUM => {
+                if let Some(lightning) = self.lightning {
+                    f(Some(lightning))
                 } else {
                     f(None)
                 }
@@ -660,6 +720,16 @@ unsafe fn setup() -> (
         apollo3::iom::Iom<'static>
     ));
 
+    #[cfg(feature = "as3935_lightning")]
+    let lightning = Some(setup_as3935_lightning(
+        board_kernel,
+        peripherals,
+        external_mux_spi,
+        mux_alarm,
+    ));
+    #[cfg(not(feature = "as3935_lightning"))]
+    let lightning = None;
+
     // Init the internal SX1262 SPI controller
     let sx1262_mux_spi = components::spi::SpiMuxComponent::new(&peripherals.iom3).finalize(
         components::spi_mux_component_static!(apollo3::iom::Iom<'static>),
@@ -870,6 +940,7 @@ unsafe fn setup() -> (
             air_quality,
             moisture,
             rainfall,
+            lightning,
             rng,
             scheduler,
             systick,

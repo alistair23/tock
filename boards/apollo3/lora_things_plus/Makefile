@@ -61,3 +61,8 @@ test-chirp_i2c_moisture:
 test-dfrobot_i2c_rainfall:
 	$(Q)OBJCOPY=${OBJCOPY} PORT=$(PORT) $(CARGO) test $(NO_RUN) \
 	    --bin $(PLATFORM) --release --features dfrobot_i2c_rainfall
+
+.PHONY: test-as3935_lightning
+test-as3935_lightning:
+	$(Q)OBJCOPY=${OBJCOPY} PORT=$(PORT) $(CARGO) test $(NO_RUN) \
+	    --bin $(PLATFORM) --release --features as3935_lightning
