@@ -15,6 +15,7 @@ pub mod apds9960;
 pub mod app_flash_driver;
 pub mod app_loader;
 pub mod appid;
+pub mod as3935;
 pub mod atecc508a;
 pub mod ble;
 pub mod bme280;
