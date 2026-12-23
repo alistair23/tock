@@ -333,8 +333,8 @@ pub trait RainFallClient {
 /// A basic interface for a lightning sensor.
 ///
 /// Lightning sensors are event driven: once enabled they report each
-/// detected lightning strike via the `LightningClient` callback, until they
-/// are disabled.
+/// detected lightning strike, and any change in the estimated distance to the
+/// storm, via the `LightningClient` callbacks, until they are disabled.
 pub trait LightningDriver<'a> {
     fn set_client(&self, client: &'a dyn LightningClient);
 
@@ -369,4 +369,12 @@ pub trait LightningClient {
     ///   was an error enabling the sensor or reading the event this will be
     ///   `Err(ErrorCode)`.
     fn lightning_detected(&self, distance: Result<Option<u32>, ErrorCode>);
+
+    /// Called when the estimated distance to the storm changes without a new
+    /// lightning strike, for example as old strikes age out of the sensor's
+    /// statistics.
+    ///
+    /// - `distance`: the new estimated distance to the storm in kilometers.
+    ///   `None` indicates the storm is now out of the sensor's range.
+    fn distance_changed(&self, distance: Option<u32>);
 }
